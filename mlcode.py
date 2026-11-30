@@ -59,10 +59,65 @@ print(disp.plot())
 classification_re_reg=classification_report(y_test,logReg_predict)
 disp_reg=ConfusionMatrixDisplay(confusion_matrix(y_test,logReg_predict))
 print(disp_reg.plot())
-plt.show()
+# plt.show()
+# Threshold'
+
+from sklearn.metrics import confusion_matrix, precision_score, recall_score
+
+# probability of High Risk (class 1) for each test gear
+proba = model_logReg.predict_proba(x_test)[:, 1]
+
+print("Threshold  Recall  Precision  Missed_HighRisk  False_Alarms")
+for t in [0.5, 0.4, 0.3, 0.2]:
+    pred = (proba >= t).astype(int)          # flag as High Risk if probability >= threshold
+    tn, fp, fn, tp = confusion_matrix(y_test, pred).ravel()
+    print(f"{t:<10} {recall_score(y_test, pred):.3f}   {precision_score(y_test, pred):.3f}      {fn:<16} {fp}")
+
+# safety index
+from Safety_index import safety_index, classify
+
+# error in test data vs formula
+
+test_array = np.asarray(data_test)
+a = test_array[:,:7]
+test_features_log = np.log(a)
+test_labels = test_array[:,-1]
+safety_index_array = np.empty(120)
+test_predict_log = model_logReg.predict(test_features_log)
+test_predict_forest = model_RndForest.predict(test_features_log)
 
 
+# Error for Logistic model 
+count = 0
+for i in range(120):
+# safety_index(m, z, b, T_Nm, rpm, sut, temp):
+   safety_index_array[i] =  safety_index(a[i][0], a[i][1], a[i][2], a[i][3], a[i][4] ,a[i][5],a[i][6])
 
-
+   if safety_index_array[i] >= 1 and test_predict_log[i] == 1:
+       
+       print("For the gear with these featurses\n",a[i,:], "\nSafety index is greater than 1(safer) but model predicts the opposite")
+       if test_labels[i] == 1:
+           print("This gear has label error")
+       else:
+           print("Our model has wrong prediction")
+   elif safety_index_array[i] <1 and test_predict_log[i] == 0:
+       print("For the gear with these featurses\n",a[i,:], "\nSafety index is less than 1(risky) but model predicts the opposite")
+       if test_labels[i] == 0:
+            print("This gear has label error")
+       else:
+            print("Our model has wrong prediction")
+   elif (safety_index_array[i] >= 1 and test_predict_log[i] == 0):
+               if test_labels[i] == 1:
+                   print("For the gear with these featurses\n",a[i,:], "\nSafety index is greater than 1(safer) but model predicts the opposite")
+                   print("This gear has label error")
+               
+   elif (safety_index_array[i] < 1 and test_predict_log[i] == 1):
+                if test_labels[i] == 0:
+                    print("For the gear with these featurses\n",a[i,:], "\nSafety index is greater than 1(safer) but model predicts the opposite")
+                    print("This gear has label error")
+                
+                    
+    
+         
 
 
